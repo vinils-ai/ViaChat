@@ -1,4 +1,4 @@
-name: Build Capacitor APK from ZIP
+name: Build Native ViaChat Android APK
 
 on:
   push:
@@ -6,61 +6,54 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-native-apk:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
+      - name: Extract uploaded ZIP (if not already extracted) & locate native Android project
+        run: |
+          if [ ! -f "android/app/build.gradle" ]; then
+            ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Found unextracted archive: $ZIP_FILE"
+              command -v unzip >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y unzip)
+              mkdir -p extracted_project
+              unzip -q -o "$ZIP_FILE" -d extracted_project
+            fi
+          fi
+
+          GRADLE_APP_FILE=$(find . -maxdepth 5 -type f -path "*/android/app/build.gradle" | head -n 1)
+          if [ -z "$GRADLE_APP_FILE" ]; then
+            echo "ERROR: Could not find native android/app/build.gradle in repo or inside any .zip file."
+            exit 1
+          fi
+
+          ANDROID_DIR=$(dirname "$(dirname "$GRADLE_APP_FILE")")
+          echo "Using native Kotlin Android project at: $ANDROID_DIR"
+          echo "ANDROID_DIR=$ANDROID_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
-          java-version: '17'
           distribution: 'temurin'
+          java-version: '17'
 
-      - name: Setup Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract ZIP and locate project root
-        run: |
-          mkdir -p project
-          unzip -q "*.zip" -d project
-          ROOT_DIR=$(find project -maxdepth 2 -name "package.json" -printf '%h\n' | head -n 1)
-          echo "ROOT_DIR=$ROOT_DIR" >> $GITHUB_ENV
+      - name: Build Pure Native Android APK (Kotlin + Jetpack Compose)
+        run: gradle -p "${{ env.ANDROID_DIR }}" assembleDebug --no-daemon
 
-      - name: Build web app and sync Android assets
-        working-directory: ${{ env.ROOT_DIR }}
-        run: |
-          npm install --legacy-peer-deps
-          npm run build
-          if [ -f "capacitor.config.ts" ] || [ -f "capacitor.config.json" ]; then
-            npm install --no-save @capacitor/cli @capacitor/core @capacitor/android --legacy-peer-deps
-            npx cap sync android
-          else
-            mkdir -p android/app/src/main/assets/public
-            cp -r dist/* android/app/src/main/assets/public/
-          fi
+      - name: Print APK SHA-1 Fingerprint (for Firebase One-Tap)
+        run: gradle -p "${{ env.ANDROID_DIR }}" signingReport --no-daemon || true
 
-      - name: Build Debug APK
-        working-directory: ${{ env.ROOT_DIR }}/android
-        run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v5
+      - name: Upload Native ViaChat APK
+        uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: ${{ env.ROOT_DIR }}/android/app/build/outputs/apk/debug/*.apk
+          name: ViaChat-native-android-apk
+          path: ${{ env.ANDROID_DIR }}/app/build/outputs/apk/debug/*.apk
