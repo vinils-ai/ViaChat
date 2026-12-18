@@ -16,7 +16,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -36,12 +36,18 @@ jobs:
           ROOT_DIR=$(find project -maxdepth 2 -name "package.json" -printf '%h\n' | head -n 1)
           echo "ROOT_DIR=$ROOT_DIR" >> $GITHUB_ENV
 
-      - name: Build web app and sync Capacitor
+      - name: Build web app and sync Android assets
         working-directory: ${{ env.ROOT_DIR }}
         run: |
           npm install --legacy-peer-deps
           npm run build
-          npx cap sync android
+          if [ -f "capacitor.config.ts" ] || [ -f "capacitor.config.json" ]; then
+            npm install --no-save @capacitor/cli @capacitor/core @capacitor/android --legacy-peer-deps
+            npx cap sync android
+          else
+            mkdir -p android/app/src/main/assets/public
+            cp -r dist/* android/app/src/main/assets/public/
+          fi
 
       - name: Build Debug APK
         working-directory: ${{ env.ROOT_DIR }}/android
