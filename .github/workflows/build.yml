@@ -11,10 +11,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -22,9 +22,14 @@ jobs:
       - name: Extract ZIP and locate Gradle project
         run: |
           mkdir -p project
-          unzip -q *.zip -d project
+          unzip -q "*.zip" -d project
           GRADLE_DIR=$(find project -name "gradlew" -printf '%h\n' | head -n 1)
           echo "GRADLE_DIR=$GRADLE_DIR" >> $GITHUB_ENV
+          if [ -z "$GRADLE_DIR" ]; then
+            echo "ERROR: gradlew not found inside ZIP!"
+            ls -la project
+            exit 1
+          fi
 
       - name: Grant execute permission for gradlew
         working-directory: ${{ env.GRADLE_DIR }}
@@ -35,7 +40,7 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: app-debug
           path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/debug/*.apk
