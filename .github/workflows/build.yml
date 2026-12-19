@@ -62,3 +62,4 @@ jobs:
         with:
           name: ViaChat-native-android-apk
           path: ${{ env.ANDROID_DIR }}/app/build/outputs/apk/debug/*.apk
+
