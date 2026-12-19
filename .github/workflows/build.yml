@@ -32,6 +32,11 @@ jobs:
           fi
 
           ANDROID_DIR=$(dirname "$(dirname "$GRADLE_APP_FILE")")
+          if [ -f "google-services.json" ]; then
+            echo "Copying root google-services.json into $ANDROID_DIR/app/google-services.json"
+            cp -f google-services.json "$ANDROID_DIR/app/google-services.json"
+          fi
+
           echo "Using native Kotlin Android project at: $ANDROID_DIR"
           echo "ANDROID_DIR=$ANDROID_DIR" >> "$GITHUB_ENV"
 
@@ -49,7 +54,7 @@ jobs:
       - name: Build Pure Native Android APK (Kotlin + Jetpack Compose)
         run: gradle -p "${{ env.ANDROID_DIR }}" assembleDebug --no-daemon
 
-      - name: Print APK SHA-1 Fingerprint (for Firebase One-Tap)
+      - name: Print APK SHA-1 Fingerprint
         run: gradle -p "${{ env.ANDROID_DIR }}" signingReport --no-daemon || true
 
       - name: Upload Native ViaChat APK
